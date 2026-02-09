@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>考试成绩分析</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f5f7fb;
+      margin: 0;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+      padding: 24px 24px 32px;
+      max-width: 960px;
+      width: 100%;
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      font-size: 22px;
+      color: #111827;
+    }
+    p {
+      margin: 0 0 16px;
+      color: #6b7280;
+      font-size: 14px;
+    }
+    .upload-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .file-input {
+      padding: 10px 12px;
+      border-radius: 999px;
+      border: 1px dashed #d1d5db;
+      background-color: #f9fafb;
+      font-size: 14px;
+    }
+    button {
+      border: none;
+      border-radius: 999px;
+      padding: 10px 18px;
+      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 10px 25px rgba(37, 99, 235, 0.25);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.1s ease;
+    }
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 30px rgba(37, 99, 235, 0.3);
+      background: linear-gradient(135deg, #1d4ed8, #4338ca);
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: default;
+      transform: none;
+      box-shadow: none;
+    }
+    .status {
+      font-size: 13px;
+      color: #6b7280;
+      min-height: 18px;
+    }
+    .status.error {
+      color: #b91c1c;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+      gap: 20px;
+      margin-top: 20px;
+    }
+    #chart {
+      width: 100%;
+      height: 340px;
+    }
+    .analysis {
+      background: #f9fafb;
+      border-radius: 12px;
+      padding: 16px 18px;
+      font-size: 13px;
+      color: #374151;
+      line-height: 1.6;
+      border: 1px solid #e5e7eb;
+    }
+    .analysis h2 {
+      margin: 0 0 10px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #111827;
+    }
+    .analysis ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+    .analysis li {
+      margin-bottom: 4px;
+    }
+    @media (max-width: 800px) {
+      .layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      #chart {
+        height: 280px;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+</head>
+<body>
+  <div class="card">
+    <h1>学生考试成绩分析</h1>
+    <p>上传每月考试成绩的表格图片，系统将尝试识别并生成趋势图与简单分析。</p>
+    <div class="upload-row">
+      <input id="file" class="file-input" type="file" accept="image/*" />
+      <button id="uploadBtn">
+        <span>上传并分析</span>
+      </button>
+    </div>
+    <div id="status" class="status"></div>
+    <div class="layout">
+      <div id="chart"></div>
+      <div class="analysis" id="analysis">
+        <h2>分析结果</h2>
+        <p>等待上传成绩图片后，将在这里展示科目平均分、波动情况等简单结论。</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const statusEl = document.getElementById("status");
+    const uploadBtn = document.getElementById("uploadBtn");
+    const fileInput = document.getElementById("file");
+    const analysisEl = document.getElementById("analysis");
+    const chartDom = document.getElementById("chart");
+    const chart = echarts.init(chartDom);
+
+    function setStatus(text, isError = false) {
+      statusEl.textContent = text;
+      statusEl.className = "status" + (isError ? " error" : "");
+    }
+
+    function renderChart(data) {
+      // 期望后端返回的数据结构示例:
+      // {
+      //   months: ["1月", "2月", ...],
+      //   subjects: ["语文", "数学"],
+      //   series: [
+      //     { name: "语文", scores: [120, 115, ...] },
+      //     ...
+      //   ],
+      //   summary: "..."
+      // }
+      const option = {
+        tooltip: {
+          trigger: "axis"
+        },
+        legend: {
+          data: data.subjects || [],
+        },
+        grid: {
+          left: "3%",
+          right: "4%",
+          bottom: "3%",
+          containLabel: true
+        },
+        xAxis: {
+          type: "category",
+          boundaryGap: false,
+          data: data.months || []
+        },
+        yAxis: {
+          type: "value",
+          name: "分数"
+        },
+        series: (data.series || []).map(s => ({
+          name: s.name,
+          type: "line",
+          smooth: true,
+          data: s.scores
+        }))
+      };
+      chart.setOption(option);
+
+      analysisEl.innerHTML = `
+        <h2>分析结果</h2>
+        <ul>
+          <li><strong>识别科目：</strong>${(data.subjects || []).join("、") || "暂无"}</li>
+          <li><strong>时间跨度：</strong>${(data.months || []).join("，") || "暂无"}</li>
+          <li><strong>综合描述：</strong>${data.summary || "后端可在此处输出更详细的分析结论。"}</li>
+        </ul>
+      `;
+    }
+
+    uploadBtn.addEventListener("click", async () => {
+      const file = fileInput.files[0];
+      if (!file) {
+        setStatus("请先选择一张成绩表格图片。", true);
+        return;
+      }
+
+      const form = new FormData();
+      form.append("file", file);
+
+      uploadBtn.disabled = true;
+      setStatus("正在上传并识别图片，请稍候...");
+
+      try {
+        const resp = await fetch("/api/upload", {
+          method: "POST",
+          body: form
+        });
+
+        if (!resp.ok) {
+          const text = await resp.text();
+          throw new Error(text || "服务器错误");
+        }
+
+        const data = await resp.json();
+        setStatus("识别完成。已根据表格生成图表。");
+        renderChart(data);
+      } catch (err) {
+        console.error(err);
+        setStatus("上传或识别失败：" + err.message, true);
+      } finally {
+        uploadBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
+

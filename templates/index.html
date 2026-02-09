@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>学生排名波动分析</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 100%;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        @media (min-width: 1600px) {
+            .container {
+                max-width: 95%;
+            }
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+        .upload-section {
+            padding: 30px;
+            border-bottom: 1px solid #eee;
+        }
+        .upload-box {
+            border: 2px dashed #667eea;
+            border-radius: 8px;
+            padding: 40px;
+            text-align: center;
+            background: #f8f9ff;
+            transition: all 0.3s;
+        }
+        .upload-box:hover {
+            border-color: #764ba2;
+            background: #f0f2ff;
+        }
+        .upload-box.dragover {
+            border-color: #764ba2;
+            background: #e8ebff;
+        }
+        input[type="file"] {
+            display: none;
+        }
+        .upload-btn {
+            display: inline-block;
+            padding: 12px 30px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        .upload-btn:hover {
+            background: #764ba2;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        .upload-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .chart-section {
+            padding: 20px 30px;
+        }
+        .chart-section .chart-container--large {
+            margin-left: -10px;
+            margin-right: -10px;
+            padding-left: 10px;
+            padding-right: 10px;
+        }
+        .chart-container {
+            width: 100%;
+            height: 500px;
+            margin-bottom: 30px;
+        }
+        .chart-container.chart-container--large {
+            height: calc(100vh - 320px);
+            min-height: 420px;
+            width: 100%;
+            padding: 0;
+            margin: 0;
+        }
+        .summary {
+            background: #f8f9ff;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+            line-height: 1.8;
+            color: #333;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #667eea;
+            font-size: 18px;
+        }
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 6px;
+            margin: 20px 0;
+        }
+        .student-selector {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9ff;
+            border-radius: 8px;
+        }
+        .student-selector label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: bold;
+            color: #333;
+        }
+        .student-checkboxes {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .student-checkbox {
+            display: flex;
+            align-items: center;
+            padding: 8px 15px;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .student-checkbox:hover {
+            border-color: #667eea;
+            background: #f0f2ff;
+        }
+        .student-checkbox input {
+            margin-right: 8px;
+            cursor: pointer;
+        }
+        .student-checkbox.checked {
+            border-color: #667eea;
+            background: #e8ebff;
+        }
+        .section-title {
+            font-size: 18px;
+            margin: 24px 0 12px;
+            color: #333;
+            padding-bottom: 6px;
+            border-bottom: 2px solid #667eea;
+        }
+        .exam-stats {
+            margin-bottom: 20px;
+        }
+        .exam-stat-card {
+            background: #f8f9ff;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 12px;
+            border-left: 4px solid #667eea;
+        }
+        .exam-stat-card h3 {
+            font-size: 16px;
+            margin-bottom: 10px;
+            color: #667eea;
+        }
+        .exam-stat-card table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+        .exam-stat-card th, .exam-stat-card td {
+            padding: 6px 10px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        .exam-stat-card th {
+            color: #666;
+            font-weight: 600;
+        }
+        .subject-selector {
+            margin-bottom: 15px;
+            padding: 15px;
+            background: #f8f9ff;
+            border-radius: 8px;
+        }
+        .subject-selector select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            min-width: 120px;
+        }
+        .student-selector-actions {
+            margin-bottom: 10px;
+        }
+        .student-selector-actions .btn-link {
+            background: none;
+            border: none;
+            color: #667eea;
+            cursor: pointer;
+            font-size: 14px;
+            padding: 0 8px;
+            text-decoration: underline;
+        }
+        .student-selector-actions .btn-link:hover {
+            color: #764ba2;
+        }
+        .rank-type-tabs {
+            margin-bottom: 12px;
+        }
+        .rank-type-tabs button {
+            padding: 8px 20px;
+            margin-right: 8px;
+            border: 1px solid #667eea;
+            background: #fff;
+            color: #667eea;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .rank-type-tabs button.active {
+            background: #667eea;
+            color: #fff;
+        }
+        .rank-type-tabs button:hover:not(.active) {
+            background: #f0f2ff;
+        }
+        .rank-chart-tip {
+            background: #fff8e6;
+            border: 1px solid #ffc53d;
+            border-radius: 6px;
+            padding: 10px 14px;
+            margin-bottom: 12px;
+            font-size: 14px;
+            color: #ad6800;
+        }
+        .exam-selector {
+            margin-bottom: 15px;
+            padding: 15px;
+            background: #f8f9ff;
+            border-radius: 8px;
+        }
+        .exam-selector label {
+            font-weight: bold;
+            color: #333;
+            margin-right: 10px;
+        }
+        .exam-selector select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            min-width: 200px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 学生排名波动分析系统</h1>
+            <p>上传 Excel 文件，自动分析每个学生的排名变化趋势</p>
+        </div>
+
+        <div class="upload-section">
+            <div class="upload-box" id="uploadBox">
+                <p style="font-size: 18px; margin-bottom: 15px;">📁 选择或拖拽 Excel 文件</p>
+                <p style="color: #666; margin-bottom: 20px;">支持 .xlsx 格式，需包含：姓名、校排名、班排名等列</p>
+                <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+                    选择文件
+                </button>
+                <input type="file" id="fileInput" accept=".xlsx,.xls" />
+            </div>
+        </div>
+
+        <div class="chart-section" id="chartSection" style="display: none;">
+            <h2 class="section-title">一、按考试统计</h2>
+            <div class="exam-selector">
+                <label>选择考试/月份：</label>
+                <select id="examSelect"></select>
+            </div>
+            <div id="examStatsArea" class="exam-stats"></div>
+
+            <h2 class="section-title">二、排名波动</h2>
+            <div class="student-selector" id="studentSelector"></div>
+            <div class="rank-type-tabs">
+                <button type="button" class="active" data-rank="school">校排名</button>
+                <button type="button" data-rank="class">班排名</button>
+            </div>
+            <div id="rankChartTip" class="rank-chart-tip" style="display: none;"></div>
+            <div id="rankChart" class="chart-container chart-container--large"></div>
+
+            <h2 class="section-title">三、某学生某科成绩波动</h2>
+            <div class="subject-selector">
+                <label>学生：</label>
+                <select id="studentSelect"></select>
+                <label style="margin-left: 15px;">科目：</label>
+                <select id="subjectSelect"></select>
+            </div>
+            <div id="subjectScoreChart" class="chart-container"></div>
+
+            <div class="summary" id="summary"></div>
+        </div>
+    </div>
+
+    <script>
+        let chartData = null;
+        let rankChart = null;
+        let subjectScoreChart = null;
+
+        rankChart = echarts.init(document.getElementById('rankChart'));
+        subjectScoreChart = echarts.init(document.getElementById('subjectScoreChart'));
+
+        // 文件上传处理
+        const uploadBox = document.getElementById('uploadBox');
+        const fileInput = document.getElementById('fileInput');
+        const chartSection = document.getElementById('chartSection');
+
+        uploadBox.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadBox.classList.add('dragover');
+        });
+
+        uploadBox.addEventListener('dragleave', () => {
+            uploadBox.classList.remove('dragover');
+        });
+
+        uploadBox.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadBox.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        function handleFile(file) {
+            if (!file.name.match(/\.(xlsx|xls)$/i)) {
+                alert('请上传 Excel 文件（.xlsx 或 .xls）');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            uploadBox.innerHTML = '<div class="loading">⏳ 正在上传和分析...</div>';
+
+            fetch('/api/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    uploadBox.innerHTML = `<div class="error">错误: ${data.error}</div>`;
+                    return;
+                }
+                chartData = data;
+                renderCharts(data);
+                chartSection.style.display = 'block';
+                uploadBox.innerHTML = `
+                    <p style="font-size: 18px; margin-bottom: 15px;">✅ 分析完成</p>
+                    <button class="upload-btn" onclick="document.getElementById('fileInput').click()">重新上传</button>
+                `;
+            })
+            .catch(error => {
+                uploadBox.innerHTML = `<div class="error">上传失败: ${error.message}</div>`;
+            });
+        }
+
+        const DEFAULT_RANK_COUNT = 10;
+
+        function renderCharts(data) {
+            const selector = document.getElementById('studentSelector');
+            const checkboxes = data.students.map((student, index) => {
+                const checked = index < DEFAULT_RANK_COUNT;
+                return `
+                <label class="student-checkbox ${checked ? 'checked' : ''}" style="cursor: pointer;">
+                    <input type="checkbox" value="${student.studentName}" ${checked ? 'checked' : ''} onchange="toggleStudentCheckbox(this); updateCharts();">
+                    ${student.studentName}
+                </label>
+            `;
+            }).join('');
+            selector.innerHTML = `
+                <label>选择要显示的学生（可多选，默认前 ${DEFAULT_RANK_COUNT} 人）：</label>
+                <div class="student-selector-actions">
+                    <button type="button" class="btn-link" onclick="selectAllStudents(true)">全选</button>
+                    <button type="button" class="btn-link" onclick="selectAllStudents(false)">取消全选</button>
+                </div>
+                <div class="student-checkboxes">${checkboxes}</div>
+            `;
+
+            document.querySelectorAll('.rank-type-tabs button').forEach(btn => {
+                btn.onclick = function() {
+                    document.querySelectorAll('.rank-type-tabs button').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    updateCharts();
+                };
+            });
+
+            // 按考试统计 - 下拉选择
+            const examSelect = document.getElementById('examSelect');
+            const statsEl = document.getElementById('examStatsArea');
+            if (data.examStats && data.examStats.length) {
+                examSelect.innerHTML = data.examStats.map(es => 
+                    `<option value="${es.examName}">${es.examName}</option>`
+                ).join('');
+                examSelect.onchange = function() {
+                    updateExamStats(data.examStats, this.value);
+                };
+                updateExamStats(data.examStats, data.examStats[0].examName);
+            } else {
+                examSelect.innerHTML = '<option>暂无考试</option>';
+                statsEl.innerHTML = '<p>暂无考试统计</p>';
+            }
+
+            // 学生、科目下拉
+            const studentSelect = document.getElementById('studentSelect');
+            const subjectSelect = document.getElementById('subjectSelect');
+            const students = [...new Set(data.students.map(s => s.studentName))].sort();
+            const subjects = data.subjects || [];
+            studentSelect.innerHTML = students.map(s => `<option value="${s}">${s}</option>`).join('');
+            subjectSelect.innerHTML = subjects.map(s => `<option value="${s}">${s}</option>`).join('');
+            studentSelect.onchange = updateSubjectChart;
+            subjectSelect.onchange = updateSubjectChart;
+
+            updateCharts();
+            updateSubjectChart();
+            document.getElementById('summary').innerHTML = `<strong>📈 分析摘要：</strong><br>${data.summary}`;
+        }
+
+        function updateExamStats(examStats, examName) {
+            const statsEl = document.getElementById('examStatsArea');
+            const es = examStats.find(e => e.examName === examName);
+            if (!es) {
+                statsEl.innerHTML = '<p>未找到该考试数据</p>';
+                return;
+            }
+            let rows = '';
+            if (es.subjectStats && Object.keys(es.subjectStats).length) {
+                rows = '<tr><th>科目</th><th>平均分</th><th>最高</th><th>最低</th></tr>';
+                for (const [sub, st] of Object.entries(es.subjectStats)) {
+                    rows += `<tr><td>${sub}</td><td>${st.avg.toFixed(1)}</td><td>${st.max.toFixed(1)}</td><td>${st.min.toFixed(1)}</td></tr>`;
+                }
+            }
+            const avgText = es.totalScoreAvg > 0 ? es.totalScoreAvg.toFixed(1) : '-';
+            statsEl.innerHTML = `<div class="exam-stat-card">
+                <h3>${es.examName}（${es.studentCount} 人${es.totalScoreAvg > 0 ? '，总分平均 ' + avgText : ''}）</h3>
+                ${rows ? '<table>' + rows + '</table>' : '<p>无科目成绩数据</p>'}
+            </div>`;
+        }
+
+        function updateSubjectChart() {
+            if (!chartData || !chartData.subjectFluctuations) return;
+            const student = document.getElementById('studentSelect').value;
+            const subject = document.getElementById('subjectSelect').value;
+            const one = chartData.subjectFluctuations.find(
+                f => f.studentName === student && f.subjectName === subject
+            );
+            if (!one || !one.exams.length) {
+                subjectScoreChart.setOption({
+                    title: { text: '请选择学生和科目，或该学生该科暂无成绩' }
+                });
+                return;
+            }
+            subjectScoreChart.setOption({
+                title: {
+                    text: `${one.studentName} - ${one.subjectName} 成绩波动`,
+                    left: 'center'
+                },
+                tooltip: {
+                    trigger: 'axis',
+                    formatter: params => params[0].name + '<br/>' + one.subjectName + ': ' + params[0].value + ' 分'
+                },
+                grid: {
+                    left: '60px',
+                    right: '40px',
+                    bottom: '100px',
+                    top: '50px',
+                    containLabel: false
+                },
+                xAxis: {
+                    type: 'category',
+                    boundaryGap: true,
+                    data: one.exams,
+                    axisLabel: { 
+                        rotate: 30,
+                        interval: 0,
+                        margin: 12,
+                        fontSize: 12,
+                        width: null,
+                        overflow: 'break'
+                    }
+                },
+                yAxis: {
+                    type: 'value',
+                    name: '分数',
+                    min: 0
+                },
+                series: [{
+                    name: one.subjectName,
+                    type: 'line',
+                    data: one.scores,
+                    smooth: true,
+                    symbol: 'circle',
+                    symbolSize: 8,
+                    lineStyle: { width: 2 }
+                }]
+            });
+            // 确保图表正确调整大小
+            setTimeout(() => {
+                subjectScoreChart.resize();
+            }, 100);
+        }
+
+        function toggleStudentCheckbox(cb) {
+            cb.closest('.student-checkbox').classList.toggle('checked', cb.checked);
+        }
+        function selectAllStudents(checked) {
+            document.querySelectorAll('#studentSelector input[type="checkbox"]').forEach(cb => {
+                cb.checked = checked;
+                cb.closest('.student-checkbox').classList.toggle('checked', checked);
+            });
+            updateCharts();
+        }
+
+        const MAX_RANK_LINES = 20;
+
+        function updateCharts() {
+            const checkboxes = document.querySelectorAll('#studentSelector input[type="checkbox"]:checked');
+            const selectedStudents = Array.from(checkboxes).map(cb => cb.value);
+            const filteredData = chartData.students.filter(s => selectedStudents.includes(s.studentName));
+
+            const isSchool = document.querySelector('.rank-type-tabs button[data-rank="school"]').classList.contains('active');
+            const rankLabel = isSchool ? '校排名' : '班排名';
+            const getRanks = (s) => isSchool ? s.schoolRanks : s.classRanks;
+
+            const tipEl = document.getElementById('rankChartTip');
+            if (filteredData.length === 0) {
+                tipEl.style.display = 'none';
+                rankChart.setOption({ title: { text: '请至少选择一个学生' } });
+                return;
+            }
+
+            var dataToShow = filteredData;
+            if (filteredData.length > MAX_RANK_LINES) {
+                dataToShow = filteredData.slice(0, MAX_RANK_LINES);
+                tipEl.textContent = '已选 ' + filteredData.length + ' 人，为避免线条重叠仅显示前 ' + MAX_RANK_LINES + ' 人。请取消部分勾选或「取消全选」后单独勾选要查看的学生。';
+                tipEl.style.display = 'block';
+            } else {
+                tipEl.style.display = 'none';
+            }
+
+            const series = dataToShow.map(student => ({
+                name: student.studentName,
+                type: 'line',
+                data: getRanks(student),
+                smooth: true,
+                symbol: 'circle',
+                symbolSize: 8,
+                lineStyle: { width: 2 }
+            }));
+
+            var rankValues = [];
+            dataToShow.forEach(s => { getRanks(s).forEach(v => { if (v > 0) rankValues.push(v); }); });
+            var yMin = 0;
+            var yMax = 'dataMax';
+            if (rankValues.length) {
+                var maxRank = Math.max.apply(null, rankValues);
+                yMax = Math.max(maxRank + Math.ceil(maxRank * 0.1), 10);
+            }
+
+            rankChart.setOption({
+                title: {
+                    text: rankLabel + '变化趋势',
+                    left: 'center',
+                    textStyle: { fontSize: 20, fontWeight: 'bold' }
+                },
+                tooltip: {
+                    trigger: 'axis',
+                    formatter: function(params) {
+                        var result = params[0].name + '<br/>';
+                        params.forEach(function(param) {
+                            result += param.seriesName + ': 第 ' + param.value + ' 名<br/>';
+                        });
+                        return result;
+                    }
+                },
+                legend: {
+                    data: dataToShow.map(s => s.studentName),
+                    top: 35,
+                    type: 'scroll'
+                },
+                grid: {
+                    left: '60px',
+                    right: '40px',
+                    bottom: '80px',
+                    top: '60px',
+                    containLabel: false
+                },
+                xAxis: {
+                    type: 'category',
+                    boundaryGap: true,
+                    data: dataToShow[0]?.exams || [],
+                    axisLabel: { 
+                        rotate: 30,
+                        interval: 0,
+                        margin: 12,
+                        fontSize: 12,
+                        width: null,
+                        overflow: 'break'
+                    }
+                },
+                yAxis: {
+                    type: 'value',
+                    name: '排名',
+                    inverse: true,
+                    min: yMin,
+                    max: yMax,
+                    nameLocation: 'middle',
+                    nameGap: 50
+                },
+                series: series
+            });
+            // 确保图表正确调整大小
+            setTimeout(() => {
+                rankChart.resize();
+            }, 100);
+        }
+
+        let resizeTimer = null;
+        window.addEventListener('resize', () => {
+            if (resizeTimer) clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                rankChart?.resize();
+                subjectScoreChart?.resize();
+            }, 100);
+        });
+        
+        // 确保图表在初始化后正确调整大小
+        setTimeout(() => {
+            rankChart?.resize();
+            subjectScoreChart?.resize();
+        }, 500);
+    </script>
+</body>
+</html>
